@@ -4,6 +4,8 @@ Backend de **Outfy**, la app para crear outfits con tu propia ropa. El frontend 
 
 **Stack:** NestJS 12 · TypeScript · PostgreSQL 16 · TypeORM (con migraciones) · JWT · sharp (procesado de fotos) · Open-Meteo (tiempo, sin API key).
 
+Las fotos se guardan en PostgreSQL (tabla `photos`, ya reducidas a WebP), así que la API no depende del disco del servidor. Las fotos subidas que nunca llegan a asociarse a una prenda se borran solas a las 24 h.
+
 ## Qué hace
 
 | Área | Descripción |
@@ -54,6 +56,20 @@ JWT_SECRET=$(openssl rand -base64 48) ADMIN_PASSWORD='CambiaEsto123' docker comp
 # http://localhost:8080
 ```
 
+## Despliegue en Render
+
+El archivo [`render.yaml`](render.yaml) es un *Blueprint* que crea tres recursos: la base de datos `outfy-db`, la API `outfy-api` y la web `outfy-web` (desde el repo `outfy`).
+
+1. En [dashboard.render.com](https://dashboard.render.com): **New → Blueprint** y conecta tu cuenta de GitHub dando acceso a `outfy-back` y `outfy`.
+2. Elige el repositorio `outfy-back` (rama `main`). Render lee `render.yaml` y te pide `ADMIN_EMAIL` y `ADMIN_PASSWORD` del administrador inicial. `JWT_SECRET` se genera solo.
+3. Pulsa **Apply**. La API aplica las migraciones al arrancar y crea el administrador.
+4. Comprueba que la API se llama `outfy-api.onrender.com`. Si Render le ha añadido un sufijo, cambia la URL de la regla `/api/*` en `render.yaml` (o en *outfy-web → Redirects/Rewrites*).
+5. Abre la URL de `outfy-web` y entra con el administrador. `https://<web>/api/health` debe responder `{"status":"ok"}`.
+
+Cada `git push` a `main` vuelve a desplegar el servicio correspondiente.
+
+**Plan gratuito:** la API se duerme tras unos minutos sin uso (la primera petición tarda en despertar) y la base de datos gratuita caduca a los 30 días. Para uso real cambia `plan` de la base de datos a uno de pago antes de meter datos importantes.
+
 ## Scripts
 
 | Comando | |
@@ -65,7 +81,7 @@ JWT_SECRET=$(openssl rand -base64 48) ADMIN_PASSWORD='CambiaEsto123' docker comp
 
 ## API
 
-Todas las rutas cuelgan de `/api`. Las fotos se sirven en `/uploads/<usuario>/<uuid>.webp`.
+Todas las rutas cuelgan de `/api`. Las fotos se sirven en `/api/photos/<uuid>` y `/api/photos/<uuid>/thumb`.
 
 | Método | Ruta | |
 | --- | --- | --- |
@@ -82,4 +98,5 @@ Todas las rutas cuelgan de `/api`. Las fotos se sirven en `/uploads/<usuario>/<u
 | GET | `/today?lat&lon&temperature&style` | ¿Qué me pongo hoy? |
 | GET | `/weather?lat&lon`, `/weather/places?q=` | Tiempo y buscador de ciudades |
 | GET | `/trends` | Tendencias activas |
+| GET | `/health` | Estado de la API y la BD (pública) |
 | — | `/admin/stats`, `/admin/users`, `/admin/activity`, `/admin/trends` | Solo `ADMIN` |

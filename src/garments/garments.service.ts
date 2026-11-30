@@ -68,7 +68,7 @@ export class GarmentsService {
     const info = category(dto.category);
     const warmth = dto.warmth ?? info.warmth;
     const photo = dto.imageUrl
-      ? this.storage.assertOwnedUrl(user.id, dto.imageUrl)
+      ? await this.storage.assertOwnedUrl(user.id, dto.imageUrl)
       : null;
     const garment = await this.garments.save(
       this.garments.create({
@@ -128,7 +128,7 @@ export class GarmentsService {
     }
     if (dto.imageUrl !== undefined && dto.imageUrl !== current.imageUrl) {
       const photo = dto.imageUrl
-        ? this.storage.assertOwnedUrl(user.id, dto.imageUrl)
+        ? await this.storage.assertOwnedUrl(user.id, dto.imageUrl)
         : null;
       changes.imageUrl = photo?.imageUrl ?? null;
       changes.thumbUrl = photo?.thumbUrl ?? null;

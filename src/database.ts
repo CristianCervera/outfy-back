@@ -3,11 +3,12 @@ import { join } from 'node:path';
 import type { DataSourceOptions } from 'typeorm';
 import { ActivityLog } from './activity/activity.entity.js';
 import { Garment } from './garments/garment.entity.js';
+import { Photo } from './garments/photo.entity.js';
 import { Outfit } from './outfits/outfit.entity.js';
 import { Trend } from './trends/trend.entity.js';
 import { User } from './users/user.entity.js';
 
-export const ENTITIES = [User, ActivityLog, Garment, Outfit, Trend];
+export const ENTITIES = [User, ActivityLog, Garment, Photo, Outfit, Trend];
 
 export function databaseOptions(
   get: (key: string) => string | undefined,
