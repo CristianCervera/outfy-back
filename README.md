@@ -56,19 +56,25 @@ JWT_SECRET=$(openssl rand -base64 48) ADMIN_PASSWORD='CambiaEsto123' docker comp
 # http://localhost:8080
 ```
 
-## Despliegue en Render
+## Despliegue en Render + Neon
 
-El archivo [`render.yaml`](render.yaml) es un *Blueprint* que crea tres recursos: la base de datos `outfy-db`, la API `outfy-api` y la web `outfy-web` (desde el repo `outfy`).
+- **Base de datos:** PostgreSQL en [Neon](https://neon.tech) (plan gratis, 0,5 GB, no caduca).
+- **API y web:** Render, con el *Blueprint* [`render.yaml`](render.yaml), que crea la API `outfy-api` y la web `outfy-web` (desde el repo `outfy`).
 
-1. En [dashboard.render.com](https://dashboard.render.com): **New → Blueprint** y conecta tu cuenta de GitHub dando acceso a `outfy-back` y `outfy`.
-2. Elige el repositorio `outfy-back` (rama `main`). Render lee `render.yaml` y te pide `ADMIN_EMAIL` y `ADMIN_PASSWORD` del administrador inicial. `JWT_SECRET` se genera solo.
-3. Pulsa **Apply**. La API aplica las migraciones al arrancar y crea el administrador.
+### 1. Base de datos en Neon
+1. Crea una cuenta en neon.tech y un proyecto (región Europa, p. ej. *Frankfurt*).
+2. En **Connect**, desactiva *Connection pooling* y copia la URL de conexión: `postgresql://usuario:contraseña@ep-...neon.tech/neondb?sslmode=require...`. Pégala tal cual, sin quitar los parámetros.
+
+### 2. API y web en Render
+1. En [dashboard.render.com](https://dashboard.render.com): **New → Blueprint** y conecta GitHub con acceso a `outfy-back` y `outfy`.
+2. Elige `outfy-back` (rama `main`). Render pide `DATABASE_URL` (la URL de Neon), `ADMIN_EMAIL` y `ADMIN_PASSWORD`. `JWT_SECRET` se genera solo.
+3. Pulsa **Apply**. Al arrancar, la API crea las tablas en Neon y el administrador.
 4. Comprueba que la API se llama `outfy-api.onrender.com`. Si Render le ha añadido un sufijo, cambia la URL de la regla `/api/*` en `render.yaml` (o en *outfy-web → Redirects/Rewrites*).
-5. Abre la URL de `outfy-web` y entra con el administrador. `https://<web>/api/health` debe responder `{"status":"ok"}`.
+5. Abre `https://<web>/api/health`, que debe responder `{"status":"ok"}`, y entra con el administrador.
 
 Cada `git push` a `main` vuelve a desplegar el servicio correspondiente.
 
-**Plan gratuito:** la API se duerme tras unos minutos sin uso (la primera petición tarda en despertar) y la base de datos gratuita caduca a los 30 días. Para uso real cambia `plan` de la base de datos a uno de pago antes de meter datos importantes.
+**Plan gratuito:** la API de Render se duerme tras unos minutos sin uso (la primera visita tarda en despertarla) y Neon suspende la base de datos cuando no se usa (se reactiva sola en menos de un segundo).
 
 ## Scripts
 
