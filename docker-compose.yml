@@ -1,0 +1,45 @@
+# Arranca todo Outfy: base de datos, API y web.
+# Requiere los dos repositorios como carpetas hermanas: ./outfy-back y ./outfy
+#   docker compose up --build   ->  http://localhost:8080
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: outfy
+      POSTGRES_PASSWORD: outfy
+      POSTGRES_DB: outfy
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U outfy"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_USER: outfy
+      DB_PASSWORD: outfy
+      DB_NAME: outfy
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET (32+ bytes), p. ej. con openssl rand -base64 48}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@outfy.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Define ADMIN_PASSWORD para el administrador inicial}
+      CORS_ORIGIN: http://localhost:8080
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads:/app/uploads
+
+  web:
+    build: ../outfy
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+
+volumes:
+  db-data:
+  uploads:
