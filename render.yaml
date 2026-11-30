@@ -1,0 +1,62 @@
+# Render Blueprint: base de datos + API + web en un solo paso.
+# Render > New > Blueprint > elige este repositorio (outfy-back).
+databases:
+  - name: outfy-db
+    databaseName: outfy
+    user: outfy
+    plan: free # caduca a los 30 días: cámbialo a basic-256mb para datos permanentes
+
+services:
+  - type: web
+    name: outfy-api
+    runtime: node
+    plan: free
+    repo: https://github.com/CristianCervera/outfy-back
+    branch: main
+    buildCommand: npm ci && npm run build
+    startCommand: node dist/main.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: outfy-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: ADMIN_NAME
+        value: Administrador
+      - key: ADMIN_EMAIL
+        sync: false # Render la pide al crear el Blueprint
+      - key: ADMIN_PASSWORD
+        sync: false
+
+  - type: web
+    name: outfy-web
+    runtime: static
+    repo: https://github.com/CristianCervera/outfy
+    branch: main
+    buildCommand: npm ci && npx ng build
+    staticPublishPath: dist/outfy/browser
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+    routes:
+      # La web reenvía /api a la API, así todo queda en el mismo dominio (sin CORS).
+      # Si Render le pone un sufijo a la URL de la API, cámbiala aquí.
+      - type: rewrite
+        source: /api/*
+        destination: https://outfy-api.onrender.com/api/*
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*.js
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /*.css
+        name: Cache-Control
+        value: public, max-age=31536000, immutable

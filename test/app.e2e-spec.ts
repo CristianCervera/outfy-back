@@ -2,6 +2,7 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import sharp from 'sharp';
 import { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 
@@ -76,4 +77,53 @@ describe('Outfy API (e2e)', () => {
       .expect(200);
     expect(res.body.suggestions[0].garments).toHaveLength(3);
   });
+
+  it('stores a photo in the database and serves it', async () => {
+    const auth = { Authorization: `Bearer ${token}` };
+    const jpg = await sharp({
+      create: { width: 200, height: 260, channels: 3, background: '#7b2234' },
+    })
+      .jpeg()
+      .toBuffer();
+    const up = await request(app.getHttpServer())
+      .post('/api/garments/photo')
+      .set(auth)
+      .attach('image', jpg, 'photo.jpg')
+      .expect(201);
+    expect(up.body.imageUrl).toMatch(/^\/api\/photos\/[0-9a-f-]{36}$/);
+    expect(up.body.analysis.primaryName).toBe('Burdeos');
+
+    const img = await request(app.getHttpServer())
+      .get(up.body.thumbUrl)
+      .expect(200);
+    expect(img.headers['content-type']).toBe('image/webp');
+
+    await request(app.getHttpServer())
+      .post('/api/garments')
+      .set(auth)
+      .send({
+        name: 'Jersey',
+        category: 'sweater',
+        colorHex: '#7b2234',
+        imageUrl: up.body.imageUrl,
+      })
+      .expect(201);
+  });
+
+  it('rejects photos that belong to someone else', () =>
+    request(app.getHttpServer())
+      .post('/api/garments')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'X',
+        category: 'tshirt',
+        colorHex: '#ffffff',
+        imageUrl: '/api/photos/00000000-0000-4000-8000-000000000000',
+      })
+      .expect(400));
+
+  it('reports health', () =>
+    request(app.getHttpServer())
+      .get('/api/health')
+      .expect(200, { status: 'ok' }));
 });
