@@ -42,7 +42,7 @@ services:
       # Si Render le pone un sufijo a la URL de la API, cámbiala aquí.
       - type: rewrite
         source: /api/*
-        destination: https://outfy-api.onrender.com/api/*
+        destination: https://outfy-api-5l3j.onrender.com/api/*
       - type: rewrite
         source: /*
         destination: /index.html
