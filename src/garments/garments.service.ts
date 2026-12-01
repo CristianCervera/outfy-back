@@ -1,3 +1,4 @@
+import { t } from '@nestjs/i18n';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
@@ -54,7 +55,7 @@ export class GarmentsService {
 
   async get(ownerId: string, id: string) {
     const garment = await this.garments.findOneBy({ id, ownerId });
-    if (!garment) throw new NotFoundException('Prenda no encontrada');
+    if (!garment) throw new NotFoundException(t('errors.garmentNotFound'));
     return garment;
   }
 
@@ -138,7 +139,8 @@ export class GarmentsService {
       { id, ownerId: user.id },
       changes,
     );
-    if (!result.affected) throw new NotFoundException('Prenda no encontrada');
+    if (!result.affected)
+      throw new NotFoundException(t('errors.garmentNotFound'));
     if (changes.imageUrl !== undefined)
       await this.storage.remove(current.imageUrl);
     // Toggling favourite is too frequent to be worth logging.
@@ -151,7 +153,8 @@ export class GarmentsService {
   async remove(user: User, id: string) {
     const garment = await this.get(user.id, id);
     const result = await this.garments.delete({ id, ownerId: user.id });
-    if (!result.affected) throw new NotFoundException('Prenda no encontrada');
+    if (!result.affected)
+      throw new NotFoundException(t('errors.garmentNotFound'));
     await this.storage.remove(garment.imageUrl);
     await this.activity.log(user, 'GARMENT_DELETED', garment.name);
   }

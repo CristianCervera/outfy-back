@@ -1,3 +1,4 @@
+import { t } from '@nestjs/i18n';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -37,7 +38,7 @@ export class AuthService {
         }),
       );
     } catch (error) {
-      rethrowUnique(error, 'Ya existe una cuenta con ese email');
+      rethrowUnique(error, t('errors.emailTaken'));
     }
     await this.activity.log(user, 'REGISTER');
     return this.session(user);
@@ -51,12 +52,10 @@ export class AuthService {
       .getOne();
     const ok = await this.passwords.verify(dto.password, found?.passwordHash);
     if (!found || !ok) {
-      throw new UnauthorizedException('Email o contraseña incorrectos');
+      throw new UnauthorizedException(t('errors.badCredentials'));
     }
     if (!found.active) {
-      throw new UnauthorizedException(
-        'Tu cuenta está desactivada. Contacta con un administrador.',
-      );
+      throw new UnauthorizedException(t('errors.accountDisabled'));
     }
     await this.users.update({ id: found.id }, { lastLoginAt: new Date() });
     await this.activity.log(found, 'LOGIN');
@@ -90,13 +89,13 @@ export class AuthService {
     if (
       !(await this.passwords.verify(dto.currentPassword, found.passwordHash))
     ) {
-      throw new UnauthorizedException('La contraseña actual no es correcta');
+      throw new UnauthorizedException(t('errors.wrongPassword'));
     }
     await this.users.update(
       { id: user.id },
       { passwordHash: await this.passwords.hash(dto.newPassword) },
     );
-    await this.activity.log(user, 'PROFILE_UPDATED', 'Cambio de contraseña');
+    await this.activity.log(user, 'PROFILE_UPDATED', 'password');
   }
 
   private async session(user: User) {

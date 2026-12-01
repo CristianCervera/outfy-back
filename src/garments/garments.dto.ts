@@ -1,3 +1,4 @@
+import { i18nValidationMessage } from '@nestjs/i18n';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -26,7 +27,9 @@ export class CreateGarmentDto {
   @MaxLength(120)
   name: string;
 
-  @IsIn(CATEGORY_CODES, { message: 'Categoría no válida' })
+  @IsIn(CATEGORY_CODES, {
+    message: i18nValidationMessage('errors.invalidCategory'),
+  })
   category: string;
 
   @Transform(lower)

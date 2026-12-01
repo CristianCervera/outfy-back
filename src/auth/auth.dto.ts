@@ -1,3 +1,4 @@
+import { i18nValidationMessage } from '@nestjs/i18n';
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -18,7 +19,7 @@ const normalizeEmail = ({ value }: { value: unknown }) =>
 
 export class LoginDto {
   @Transform(normalizeEmail)
-  @IsEmail({}, { message: 'Email no válido' })
+  @IsEmail({}, { message: i18nValidationMessage('errors.invalidEmail') })
   email: string;
 
   @IsString()
@@ -28,12 +29,12 @@ export class LoginDto {
 
 export class RegisterDto extends LoginDto {
   @IsString()
-  @MinLength(2, { message: 'El nombre es demasiado corto' })
+  @MinLength(2, { message: i18nValidationMessage('errors.nameTooShort') })
   @MaxLength(120)
   name: string;
 
   @IsString()
-  @MinLength(8, { message: 'La contraseña debe tener al menos 8 caracteres' })
+  @MinLength(8, { message: i18nValidationMessage('errors.passwordTooShort') })
   @MaxLength(200)
   declare password: string;
 }
@@ -70,7 +71,7 @@ export class ChangePasswordDto {
   currentPassword: string;
 
   @IsString()
-  @MinLength(8, { message: 'La contraseña debe tener al menos 8 caracteres' })
+  @MinLength(8, { message: i18nValidationMessage('errors.passwordTooShort') })
   @MaxLength(200)
   newPassword: string;
 }

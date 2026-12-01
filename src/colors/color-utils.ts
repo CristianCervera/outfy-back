@@ -71,54 +71,65 @@ export function colorDistance(a: Rgb | string, b: Rgb | string): number {
   return Math.hypot(la[0] - lb[0], la[1] - lb[1], la[2] - lb[2]);
 }
 
-const NAMED_COLORS: [string, string][] = [
-  ['Negro', '#111111'],
-  ['Gris oscuro', '#4a4a4a'],
-  ['Gris', '#8c8c8c'],
-  ['Gris claro', '#c8c8c8'],
-  ['Blanco', '#f7f7f5'],
-  ['Crudo', '#efe6d2'],
-  ['Beige', '#d8c3a0'],
-  ['Camel', '#b98a4f'],
-  ['Marrón', '#6b4423'],
-  ['Chocolate', '#3f2a1d'],
-  ['Caqui', '#a39b6a'],
-  ['Verde oliva', '#5b6236'],
-  ['Verde militar', '#3f4a2f'],
-  ['Verde', '#2e8b57'],
-  ['Verde menta', '#a8e0c2'],
-  ['Verde botella', '#0f4d32'],
-  ['Turquesa', '#30b5b0'],
-  ['Azul marino', '#1b2a4a'],
-  ['Azul', '#2f5fb3'],
-  ['Azul vaquero', '#4a6b8f'],
-  ['Azul claro', '#9cc3e6'],
-  ['Azul eléctrico', '#1f4fff'],
-  ['Morado', '#5e2b7e'],
-  ['Lila', '#b9a2d6'],
-  ['Rosa', '#e88aa8'],
-  ['Rosa palo', '#e9c2c0'],
-  ['Fucsia', '#d0217a'],
-  ['Rojo', '#c62828'],
-  ['Burdeos', '#6d1a2a'],
-  ['Coral', '#f27a5e'],
-  ['Naranja', '#ef7d1a'],
-  ['Mostaza', '#cf9f2a'],
-  ['Amarillo', '#f2d33b'],
-  ['Teja', '#a8492c'],
+/** [catalog key (colors.*), Spanish name stored with the garment, reference colour] */
+const NAMED_COLORS: [string, string, string][] = [
+  ['black', 'Negro', '#111111'],
+  ['darkGrey', 'Gris oscuro', '#4a4a4a'],
+  ['grey', 'Gris', '#8c8c8c'],
+  ['lightGrey', 'Gris claro', '#c8c8c8'],
+  ['white', 'Blanco', '#f7f7f5'],
+  ['ecru', 'Crudo', '#efe6d2'],
+  ['beige', 'Beige', '#d8c3a0'],
+  ['camel', 'Camel', '#b98a4f'],
+  ['brown', 'Marrón', '#6b4423'],
+  ['chocolate', 'Chocolate', '#3f2a1d'],
+  ['khaki', 'Caqui', '#a39b6a'],
+  ['olive', 'Verde oliva', '#5b6236'],
+  ['military', 'Verde militar', '#3f4a2f'],
+  ['green', 'Verde', '#2e8b57'],
+  ['mint', 'Verde menta', '#a8e0c2'],
+  ['bottleGreen', 'Verde botella', '#0f4d32'],
+  ['turquoise', 'Turquesa', '#30b5b0'],
+  ['navy', 'Azul marino', '#1b2a4a'],
+  ['blue', 'Azul', '#2f5fb3'],
+  ['denim', 'Azul vaquero', '#4a6b8f'],
+  ['lightBlue', 'Azul claro', '#9cc3e6'],
+  ['electricBlue', 'Azul eléctrico', '#1f4fff'],
+  ['purple', 'Morado', '#5e2b7e'],
+  ['lilac', 'Lila', '#b9a2d6'],
+  ['pink', 'Rosa', '#e88aa8'],
+  ['dustyPink', 'Rosa palo', '#e9c2c0'],
+  ['fuchsia', 'Fucsia', '#d0217a'],
+  ['red', 'Rojo', '#c62828'],
+  ['burgundy', 'Burdeos', '#6d1a2a'],
+  ['coral', 'Coral', '#f27a5e'],
+  ['orange', 'Naranja', '#ef7d1a'],
+  ['mustard', 'Mostaza', '#cf9f2a'],
+  ['yellow', 'Amarillo', '#f2d33b'],
+  ['terracotta', 'Teja', '#a8492c'],
 ];
 
-export function colorName(hex: string): string {
+function nearestColor(hex: string) {
   let best = NAMED_COLORS[0];
   let bestD = Infinity;
   for (const entry of NAMED_COLORS) {
-    const d = colorDistance(hex, entry[1]);
+    const d = colorDistance(hex, entry[2]);
     if (d < bestD) {
       bestD = d;
       best = entry;
     }
   }
-  return best[0];
+  return best;
+}
+
+/** Key of the nearest named colour, to translate with `colors.<key>`. */
+export function colorKey(hex: string): string {
+  return nearestColor(hex)[0];
+}
+
+/** Spanish name of the nearest named colour (stored with each garment). */
+export function colorName(hex: string): string {
+  return nearestColor(hex)[1];
 }
 
 /** Black, white, greys, beige/camel/brown, navy and denim combine with almost anything. */

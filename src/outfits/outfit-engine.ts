@@ -1,6 +1,5 @@
 import {
   colorDistance,
-  colorName,
   harmony,
   hexToHsl,
   isNeutral,
@@ -48,24 +47,39 @@ export interface EngineContext {
   random?: () => number;
 }
 
+/**
+ * Why an outfit was suggested, as a catalog key (`reasons.<key>`) and its
+ * values. Turned into text in the request's language by `renderReason`.
+ */
+export interface Reason {
+  key:
+    | 'styleMatch'
+    | 'neutralPalette'
+    | 'accentOnBase'
+    | 'colorHarmony'
+    | 'rainReady'
+    | 'layersFor'
+    | 'lightFor'
+    | 'trendColor'
+    | 'trendLine'
+    | 'fresh';
+  /** Style codes, colour hexes and category codes stay raw until rendered. */
+  args?: {
+    style?: string;
+    color?: string;
+    temp?: number;
+    layers?: string[];
+    trend?: string;
+    garment?: string;
+  };
+}
+
 export interface Suggestion {
   garments: EngineGarment[];
   score: number;
-  reasons: string[];
+  reasons: Reason[];
   breakdown: Record<string, number>;
 }
-
-export const STYLE_LABELS: Record<string, string> = {
-  casual: 'casual',
-  elegant: 'elegante',
-  formal: 'formal',
-  business: 'de trabajo',
-  sporty: 'deportivo',
-  streetwear: 'urbano',
-  party: 'de fiesta',
-  boho: 'boho',
-  minimalist: 'minimalista',
-};
 
 /** How formal each style is, to judge garments that are not tagged with it. */
 const STYLE_FORMALITY: Record<string, number> = {
@@ -241,7 +255,7 @@ export function scoreOutfit(
   const now = ctx.now ?? new Date();
   const temperature = ctx.temperature ?? SEASON_TEMPERATURE[ctx.season];
   const needs = weatherNeeds(temperature);
-  const reasons: string[] = [];
+  const reasons: Reason[] = [];
   const core = garments.filter((g) => slotOf(g) !== 'accessory');
   const bySlot = (s: Slot) => garments.filter((g) => slotOf(g) === s);
   const breakdown: Record<string, number> = {};
@@ -252,9 +266,7 @@ export function scoreOutfit(
   if (style && core.length) {
     styleScore = core.reduce((s, g) => s + styleFit(g, style), 0) / core.length;
     if (ctx.style && styleScore >= 0.8)
-      reasons.push(
-        `Todas las prendas encajan con un look ${STYLE_LABELS[style] ?? style}`,
-      );
+      reasons.push({ key: 'styleMatch', args: { style } });
   }
   breakdown.style = styleScore;
 
@@ -290,13 +302,13 @@ export function scoreOutfit(
   if (accents.length > 2) colorScore *= 0.7;
   breakdown.color = colorScore;
   if (accents.length === 0 && colors.length)
-    reasons.push('Paleta neutra: combinación segura y fácil');
+    reasons.push({ key: 'neutralPalette' });
   else if (colorScore >= 0.8) {
     const accent = core.find((g) => !isNeutral(g.colorHex));
     reasons.push(
       accent
-        ? `El ${colorName(accent.colorHex).toLowerCase()} destaca sobre una base que combina`
-        : 'Colores en armonía',
+        ? { key: 'accentOnBase', args: { color: accent.colorHex } }
+        : { key: 'colorHarmony' },
     );
   }
 
@@ -337,7 +349,7 @@ export function scoreOutfit(
     const covered = garments.some(
       (g) => g.waterproof && (slotOf(g) === 'outer' || slotOf(g) === 'shoes'),
     );
-    if (covered) reasons.push('Prendas impermeables para la lluvia');
+    if (covered) reasons.push({ key: 'rainReady' });
     else weatherScore *= 0.75;
     if (garments.some((g) => g.category === 'sandals')) weatherScore *= 0.5;
   }
@@ -345,13 +357,12 @@ export function scoreOutfit(
     weatherScore = Math.min(1, weatherScore + 0.05);
   breakdown.weather = weatherScore;
   if (ctx.temperature != null && weatherScore >= 0.75) {
-    const layers = [...mid, ...outer].map((g) =>
-      category(g.category).label.toLowerCase(),
-    );
+    const layers = [...mid, ...outer].map((g) => g.category);
+    const temp = Math.round(temperature);
     reasons.push(
       layers.length
-        ? `Abrigo adecuado para ${Math.round(temperature)} °C (${layers.join(' + ')})`
-        : `Ligero y fresco para ${Math.round(temperature)} °C`,
+        ? { key: 'layersFor', args: { temp, layers } }
+        : { key: 'lightFor', args: { temp } },
     );
   }
 
@@ -370,9 +381,10 @@ export function scoreOutfit(
       : null;
     if (hit) {
       trendScore = Math.max(trendScore, 1);
-      reasons.push(
-        `Tendencia «${hit.trend.name}»: ${g.name} en ${colorName(g.colorHex).toLowerCase()}`,
-      );
+      reasons.push({
+        key: 'trendColor',
+        args: { trend: hit.trend.name, garment: g.name, color: g.colorHex },
+      });
       break;
     }
   }
@@ -384,7 +396,7 @@ export function scoreOutfit(
     );
     if (t) {
       trendScore = 0.6;
-      reasons.push(`En línea con la tendencia «${t.name}»`);
+      reasons.push({ key: 'trendLine', args: { trend: t.name } });
     }
   }
   breakdown.trend = trendScore;
@@ -396,7 +408,7 @@ export function scoreOutfit(
   const freshness = garments.length ? 1 - recent / garments.length : 1;
   breakdown.freshness = freshness;
   if (recent === 0 && garments.some((g) => g.lastWornAt))
-    reasons.push('No has repetido ninguna prenda en los últimos días');
+    reasons.push({ key: 'fresh' });
 
   const raw =
     styleScore * 30 +
@@ -412,7 +424,9 @@ export function scoreOutfit(
   return {
     garments,
     score: Math.round(score * 10) / 10,
-    reasons: [...new Set(reasons)].slice(0, 4),
+    reasons: reasons
+      .filter((r, i) => reasons.findIndex((x) => x.key === r.key) === i)
+      .slice(0, 4),
     breakdown,
   };
 }

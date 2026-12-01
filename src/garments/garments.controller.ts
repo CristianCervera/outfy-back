@@ -1,3 +1,4 @@
+import { I18nService, t } from '@nestjs/i18n';
 import {
   BadRequestException,
   Body,
@@ -33,6 +34,7 @@ export class GarmentsController {
   constructor(
     private readonly garments: GarmentsService,
     private readonly storage: StorageService,
+    private readonly i18n: I18nService,
   ) {}
 
   /** Categories, styles, seasons and patterns, so the client never hard-codes them. */
@@ -40,7 +42,10 @@ export class GarmentsController {
   @Get('catalog')
   catalog() {
     return {
-      categories: CATEGORIES,
+      categories: CATEGORIES.map((c) => ({
+        ...c,
+        label: this.i18n.translate(`categories.${c.code}`),
+      })),
       styles: STYLES,
       seasons: SEASONS,
       patterns: PATTERNS,
@@ -70,9 +75,9 @@ export class GarmentsController {
     @UploadedFile() file?: Express.Multer.File,
   ) {
     if (!file?.buffer?.length)
-      throw new BadRequestException('Adjunta una imagen en el campo "image"');
+      throw new BadRequestException(t('errors.imageRequired'));
     if (!file.mimetype.startsWith('image/'))
-      throw new BadRequestException('El archivo debe ser una imagen');
+      throw new BadRequestException(t('errors.notAnImage'));
     return this.storage.storePhoto(user.id, file.buffer);
   }
 
