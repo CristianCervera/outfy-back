@@ -16,6 +16,7 @@ Las fotos se guardan en PostgreSQL (tabla `photos`, ya reducidas a WebP), así q
 | **Outfits** | CRUD, marcar como usado, valoración de combinaciones hechas a mano y **generación por estilo**. |
 | **¿Qué me pongo hoy?** | `GET /api/today`: combina tiempo actual (temperatura de sensación, lluvia, viento), estación (con hemisferio), tendencias activas y lo que te has puesto los últimos días. |
 | **Tendencias** | Editables por el admin (colores, estilos, prendas clave, temporada). Se cargan unas iniciales. |
+| **Idiomas** | Español e inglés con `@nestjs/i18n`: el idioma de cada petición sale de `Accept-Language`. Catálogos en `src/i18n/` (el inglés está tipado contra el español). Las tendencias tienen nombre y descripción opcionales en inglés. |
 | **Actividad** | Registro de altas, accesos y cambios (prendas, outfits, usuarios, tendencias). |
 
 ### Motor de recomendación (`src/outfits/outfit-engine.ts`)
