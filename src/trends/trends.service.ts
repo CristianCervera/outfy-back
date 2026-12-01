@@ -1,3 +1,4 @@
+import { I18nContext, t } from '@nestjs/i18n';
 import {
   Injectable,
   NotFoundException,
@@ -17,7 +18,18 @@ export class TrendsService implements OnApplicationBootstrap {
   constructor(
     @InjectRepository(Trend) private readonly trends: Repository<Trend>,
     private readonly activity: ActivityService,
+    private readonly i18nContext: I18nContext,
   ) {}
+
+  /** The trend with `name` and `description` in the request's language. */
+  localize(trend: Trend): Trend {
+    if (this.i18nContext.locale !== 'en') return trend;
+    return {
+      ...trend,
+      name: trend.nameEn || trend.name,
+      description: trend.descriptionEn || trend.description,
+    };
+  }
 
   async onApplicationBootstrap() {
     if ((await this.trends.count()) === 0)
@@ -38,24 +50,24 @@ export class TrendsService implements OnApplicationBootstrap {
 
   async create(admin: User, dto: TrendDto) {
     const trend = await this.trends.save(this.trends.create(normalize(dto)));
-    await this.activity.log(admin, 'TREND_CHANGED', `Creada: ${trend.name}`);
+    await this.activity.log(admin, 'TREND_CHANGED', `+ ${trend.name}`);
     return trend;
   }
 
   async update(admin: User, id: string, dto: Partial<TrendDto>) {
     const result = await this.trends.update({ id }, normalize(dto));
     if (!result.affected)
-      throw new NotFoundException('Tendencia no encontrada');
+      throw new NotFoundException(t('errors.trendNotFound'));
     const trend = await this.trends.findOneByOrFail({ id });
-    await this.activity.log(admin, 'TREND_CHANGED', `Editada: ${trend.name}`);
+    await this.activity.log(admin, 'TREND_CHANGED', `~ ${trend.name}`);
     return trend;
   }
 
   async remove(admin: User, id: string) {
     const trend = await this.trends.findOneBy({ id });
-    if (!trend) throw new NotFoundException('Tendencia no encontrada');
+    if (!trend) throw new NotFoundException(t('errors.trendNotFound'));
     await this.trends.delete({ id });
-    await this.activity.log(admin, 'TREND_CHANGED', `Eliminada: ${trend.name}`);
+    await this.activity.log(admin, 'TREND_CHANGED', `- ${trend.name}`);
   }
 }
 

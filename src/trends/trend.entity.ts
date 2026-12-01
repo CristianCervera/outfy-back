@@ -17,6 +17,13 @@ export class Trend {
   @Column({ type: 'varchar', length: 400, nullable: true })
   description: string | null;
 
+  /** English name; the Spanish `name` is used when it is empty. */
+  @Column({ type: 'varchar', length: 80, nullable: true })
+  nameEn: string | null;
+
+  @Column({ type: 'varchar', length: 400, nullable: true })
+  descriptionEn: string | null;
+
   /** spring | summer | autumn | winter | all */
   @Column({ type: 'varchar', length: 10, default: 'all' })
   season: string;

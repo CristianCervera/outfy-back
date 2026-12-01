@@ -1,3 +1,4 @@
+import { t } from '@nestjs/i18n';
 import {
   BadRequestException,
   Injectable,
@@ -56,9 +57,7 @@ export class StorageService
       image = sharp(buffer, { failOn: 'error' }).rotate(); // honour EXIF orientation
       await image.metadata();
     } catch {
-      throw new BadRequestException(
-        'El archivo no es una imagen válida (usa JPG, PNG o WebP)',
-      );
+      throw new BadRequestException(t('errors.invalidImage'));
     }
 
     const [data, thumb, small] = await Promise.all([
@@ -98,7 +97,7 @@ export class StorageService
       .addSelect(`p.${variant}`)
       .where('p.id = :id', { id })
       .getOne();
-    if (!photo) throw new NotFoundException('Foto no encontrada');
+    if (!photo) throw new NotFoundException(t('errors.photoNotFound'));
     return { body: photo[variant], mimeType: photo.mimeType };
   }
 
@@ -109,7 +108,7 @@ export class StorageService
   ): Promise<{ imageUrl: string; thumbUrl: string }> {
     const id = URL_PATTERN.exec(url)?.[1];
     if (!id || !(await this.photos.existsBy({ id, ownerId }))) {
-      throw new BadRequestException('La foto indicada no es válida');
+      throw new BadRequestException(t('errors.invalidPhoto'));
     }
     return photoUrls(id);
   }

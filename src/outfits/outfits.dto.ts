@@ -1,3 +1,4 @@
+import { i18nValidationMessage } from '@nestjs/i18n';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -27,7 +28,9 @@ export class CreateOutfitDto {
   name: string;
 
   @IsArray()
-  @ArrayMinSize(1, { message: 'Un outfit necesita al menos una prenda' })
+  @ArrayMinSize(1, {
+    message: i18nValidationMessage('errors.outfitNeedsGarment'),
+  })
   @ArrayMaxSize(12)
   @IsUUID('all', { each: true })
   garmentIds: string[];

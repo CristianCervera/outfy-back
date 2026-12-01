@@ -1,3 +1,4 @@
+import { I18nService, t } from '@nestjs/i18n';
 import {
   BadRequestException,
   Injectable,
@@ -14,8 +15,9 @@ import {
   generateOutfits,
   orderGarments,
   scoreOutfit,
-  STYLE_LABELS,
+  Suggestion,
 } from './outfit-engine.js';
+import { renderReason } from './reasons.js';
 import { Outfit } from './outfit.entity.js';
 import {
   CreateOutfitDto,
@@ -32,7 +34,13 @@ export class OutfitsService {
     private readonly garments: GarmentsService,
     private readonly context: ContextService,
     private readonly activity: ActivityService,
+    private readonly i18n: I18nService,
   ) {}
+
+  /** A suggestion with its reasons as sentences in the request's language. */
+  private present(s: Suggestion) {
+    return { ...s, reasons: s.reasons.map((r) => renderReason(r, this.i18n)) };
+  }
 
   async list(ownerId: string) {
     const outfits = await this.outfits.find({
@@ -48,7 +56,7 @@ export class OutfitsService {
       where: { id, ownerId },
       relations: { garments: true },
     });
-    if (!outfit) throw new NotFoundException('Outfit no encontrado');
+    if (!outfit) throw new NotFoundException(t('errors.outfitNotFound'));
     return { ...outfit, garments: orderGarments(outfit.garments) };
   }
 
@@ -72,7 +80,7 @@ export class OutfitsService {
         favorite: dto.favorite ?? false,
         garments,
         score: evaluation.score,
-        reasons: evaluation.reasons,
+        reasons: this.present(evaluation).reasons,
       }),
     );
     await this.activity.log(user, 'OUTFIT_CREATED', outfit.name);
@@ -85,7 +93,7 @@ export class OutfitsService {
       where: { id, ownerId: user.id },
       relations: { garments: true },
     });
-    if (!outfit) throw new NotFoundException('Outfit no encontrado');
+    if (!outfit) throw new NotFoundException(t('errors.outfitNotFound'));
     if (dto.name !== undefined) outfit.name = dto.name.trim();
     if (dto.style !== undefined) outfit.style = dto.style;
     if (dto.occasion !== undefined)
@@ -102,7 +110,7 @@ export class OutfitsService {
         trends: ctx.trends,
       });
       outfit.score = evaluation.score;
-      outfit.reasons = evaluation.reasons;
+      outfit.reasons = this.present(evaluation).reasons;
     }
     // The many-to-many join table can only be rewritten through save(); the row is
     // scoped to the owner and still exists, as loaded just above.
@@ -112,7 +120,7 @@ export class OutfitsService {
 
   async remove(user: User, id: string) {
     const outfit = await this.outfits.findOneBy({ id, ownerId: user.id });
-    if (!outfit) throw new NotFoundException('Outfit no encontrado');
+    if (!outfit) throw new NotFoundException(t('errors.outfitNotFound'));
     await this.outfits.delete({ id, ownerId: user.id });
     await this.activity.log(user, 'OUTFIT_DELETED', outfit.name);
   }
@@ -161,13 +169,19 @@ export class OutfitsService {
       },
       dto.count,
     );
-    const label = dto.style ? STYLE_LABELS[dto.style] : null;
+    const style = dto.style ? this.i18n.translate(`styles.${dto.style}`) : null;
     return {
       context: ctx,
-      missing: missingPieces(wardrobe),
+      missing: missingPieces(wardrobe).map((key) =>
+        this.i18n.translate(`missing.${key}`),
+      ),
       suggestions: suggestions.map((s, i) => ({
-        ...s,
-        name: label ? `Look ${label} ${i + 1}` : `Propuesta ${i + 1}`,
+        ...this.present(s),
+        name: style
+          ? capitalize(
+              this.i18n.t('outfits.lookName', { args: { style, n: i + 1 } }),
+            )
+          : this.i18n.t('outfits.proposalName', { args: { n: i + 1 } }),
         style: dto.style ?? null,
       })),
     };
@@ -176,12 +190,14 @@ export class OutfitsService {
   async evaluate(user: User, dto: EvaluateOutfitDto) {
     const garments = await this.ownedGarments(user.id, dto.garmentIds);
     const ctx = await this.context.resolve(user, { useWeather: false });
-    return scoreOutfit(garments, {
-      season: ctx.season,
-      style: dto.style,
-      temperature: dto.temperature,
-      trends: ctx.trends,
-    });
+    return this.present(
+      scoreOutfit(garments, {
+        season: ctx.season,
+        style: dto.style,
+        temperature: dto.temperature,
+        trends: ctx.trends,
+      }),
+    );
   }
 
   async today(
@@ -206,9 +222,11 @@ export class OutfitsService {
         result.context.rainy,
         result.context.weather?.max,
         result.context.weather?.min,
-      ),
+      ).map(([key, args]) => this.i18n.translate(`tips.${key}`, { args })),
       missing: result.missing,
-      outfit: outfit ? { ...outfit, name: 'Tu outfit de hoy' } : null,
+      outfit: outfit
+        ? { ...outfit, name: this.i18n.t('outfits.todayName') }
+        : null,
       alternatives,
     };
   }
@@ -217,23 +235,22 @@ export class OutfitsService {
     const unique = [...new Set(ids)];
     const garments = await this.garments.findMany(ownerId, unique);
     if (garments.length !== unique.length) {
-      throw new BadRequestException(
-        'Alguna de las prendas no existe en tu armario',
-      );
+      throw new BadRequestException(t('errors.garmentsNotOwned'));
     }
     return garments;
   }
 }
 
+/** Catalog keys (`missing.*`) for the kinds of garment the wardrobe lacks. */
 function missingPieces(wardrobe: Garment[]) {
   const has = (cats: string[]) =>
     wardrobe.some((g) => cats.includes(g.category));
-  const missing: string[] = [];
+  const missing: ('top' | 'bottom' | 'shoes' | 'outer')[] = [];
   if (
     !has(['tshirt', 'tank-top', 'shirt', 'blouse', 'polo']) &&
     !has(['dress', 'jumpsuit'])
   )
-    missing.push('Añade alguna prenda de arriba (camiseta, camisa…)');
+    missing.push('top');
   if (
     !has([
       'jeans',
@@ -246,9 +263,9 @@ function missingPieces(wardrobe: Garment[]) {
     ]) &&
     !has(['dress', 'jumpsuit'])
   )
-    missing.push('Añade alguna prenda de abajo (pantalón, falda…)');
+    missing.push('bottom');
   if (!has(['sneakers', 'shoes', 'loafers', 'boots', 'heels', 'sandals']))
-    missing.push('Añade calzado para completar los looks');
+    missing.push('shoes');
   if (
     !has([
       'jacket',
@@ -260,32 +277,30 @@ function missingPieces(wardrobe: Garment[]) {
       'raincoat',
     ])
   )
-    missing.push('Añade una chaqueta o abrigo para los días frescos');
+    missing.push('outer');
   return missing;
 }
 
+/** Catalog keys (`tips.*`) and their values for the day's advice. */
 function tipsFor(
   temperature: number | null,
   rainy: boolean,
   max?: number,
   min?: number,
 ) {
-  const tips: string[] = [];
+  const tips: [string, Record<string, unknown>?][] = [];
   if (temperature != null) {
-    if (temperature < 5)
-      tips.push('Hace mucho frío: capas, bufanda y calzado cerrado.');
-    else if (temperature < 12) tips.push('Día fresco: no salgas sin abrigo.');
-    else if (temperature > 28)
-      tips.push('Calor: tejidos ligeros y colores claros.');
+    if (temperature < 5) tips.push(['veryCold']);
+    else if (temperature < 12) tips.push(['cold']);
+    else if (temperature > 28) tips.push(['hot']);
   }
   if (max != null && min != null && max - min >= 10) {
-    tips.push(
-      `Gran diferencia de temperatura (${Math.round(min)}° – ${Math.round(max)}°): mejor ir por capas.`,
-    );
+    tips.push(['layers', { min: Math.round(min), max: Math.round(max) }]);
   }
-  if (rainy)
-    tips.push(
-      'Se espera lluvia: prioriza prendas impermeables y evita el ante.',
-    );
+  if (rainy) tips.push(['rain']);
   return tips;
+}
+
+function capitalize(text: string) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }

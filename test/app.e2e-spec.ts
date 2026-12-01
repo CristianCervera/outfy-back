@@ -1,5 +1,6 @@
 // Needs a PostgreSQL database configured through .env (see README).
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
+import { I18nValidationPipe } from '@nestjs/i18n';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import sharp from 'sharp';
@@ -20,7 +21,7 @@ describe('Outfy API (e2e)', () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix('api');
     app.useGlobalPipes(
-      new ValidationPipe({
+      new I18nValidationPipe({
         whitelist: true,
         forbidNonWhitelisted: true,
         transform: true,
@@ -126,4 +127,88 @@ describe('Outfy API (e2e)', () => {
     request(app.getHttpServer())
       .get('/api/health')
       .expect(200, { status: 'ok' }));
+
+  describe('languages', () => {
+    it('labels categories in the requested language', async () => {
+      const en = await request(app.getHttpServer())
+        .get('/api/garments/catalog')
+        .set('Accept-Language', 'en-GB,en;q=0.9')
+        .expect(200);
+      const es = await request(app.getHttpServer())
+        .get('/api/garments/catalog')
+        .set('Accept-Language', 'es-ES')
+        .expect(200);
+      expect(
+        en.body.categories.find((c: { code: string }) => c.code === 'tshirt')
+          .label,
+      ).toBe('T-shirt');
+      expect(
+        es.body.categories.find((c: { code: string }) => c.code === 'tshirt')
+          .label,
+      ).toBe('Camiseta');
+      expect(en.headers['content-language']).toBe('en');
+    });
+
+    it('translates errors and validation messages', async () => {
+      const wrong = await request(app.getHttpServer())
+        .post('/api/auth/login')
+        .set('Accept-Language', 'en')
+        .send({ email: 'nobody@test.local', password: 'whatever1' })
+        .expect(401);
+      expect(wrong.body.message).toBe('Wrong email or password');
+
+      const short = await request(app.getHttpServer())
+        .post('/api/auth/register')
+        .set('Accept-Language', 'en')
+        .send({ name: 'Ana', email: 'ana@test.local', password: '123' })
+        .expect(400);
+      expect(short.body.message).toContain(
+        'The password must be at least 8 characters long',
+      );
+
+      const extra = await request(app.getHttpServer())
+        .post('/api/auth/login')
+        .set('Accept-Language', 'es')
+        .send({ email: 'x@test.local', password: 'p', hack: true })
+        .expect(400);
+      expect(extra.body.message).toContain('El campo hack no está permitido');
+    });
+
+    it('writes outfit names and reasons in the requested language', async () => {
+      const auth = { Authorization: `Bearer ${token}` };
+      const en = await request(app.getHttpServer())
+        .post('/api/outfits/generate')
+        .set(auth)
+        .set('Accept-Language', 'en')
+        .send({ style: 'casual', temperature: 22, count: 1 })
+        .expect(200);
+      expect(en.body.suggestions[0].name).toBe('Casual look 1');
+      expect(en.body.context.seasonLabel).toMatch(
+        /^(Spring|Summer|Autumn|Winter)$/,
+      );
+      expect(en.body.suggestions[0].reasons.join(' ')).not.toMatch(
+        /prendas|abrigo|tendencia/i,
+      );
+
+      const es = await request(app.getHttpServer())
+        .post('/api/outfits/generate')
+        .set(auth)
+        .set('Accept-Language', 'es')
+        .send({ style: 'casual', temperature: 22, count: 1 })
+        .expect(200);
+      expect(es.body.suggestions[0].name).toBe('Look casual 1');
+    });
+
+    it('localizes trends', async () => {
+      const auth = { Authorization: `Bearer ${token}` };
+      const en = await request(app.getHttpServer())
+        .get('/api/trends')
+        .set(auth)
+        .set('Accept-Language', 'en')
+        .expect(200);
+      expect(en.body.map((t: { name: string }) => t.name)).toContain(
+        'Double denim',
+      );
+    });
+  });
 });

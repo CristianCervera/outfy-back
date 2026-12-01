@@ -21,7 +21,9 @@ export class TrendsController {
 
   @Get('trends')
   async active() {
-    return (await this.trends.list()).filter((t) => t.active);
+    return (await this.trends.list())
+      .filter((t) => t.active)
+      .map((t) => this.trends.localize(t));
   }
 
   @Roles(Role.ADMIN)

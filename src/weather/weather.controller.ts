@@ -1,3 +1,4 @@
+import { t } from '@nestjs/i18n';
 import { BadRequestException, Controller, Get, Query } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import { IsLatitude, IsLongitude } from 'class-validator';
@@ -20,7 +21,7 @@ export class WeatherController {
   @Get('places')
   places(@Query('q') q?: string) {
     if (!q || q.trim().length < 2)
-      throw new BadRequestException('Escribe al menos 2 letras');
+      throw new BadRequestException(t('errors.placeQueryTooShort'));
     return this.weather.searchPlaces(q.trim().slice(0, 80));
   }
 }

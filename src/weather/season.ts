@@ -1,12 +1,5 @@
 import type { Season } from '../common/enums.js';
 
-export const SEASON_LABELS: Record<Season, string> = {
-  spring: 'Primavera',
-  summer: 'Verano',
-  autumn: 'Otoño',
-  winter: 'Invierno',
-};
-
 /** Meteorological season, flipped for the southern hemisphere. */
 export function seasonFor(date: Date, latitude?: number | null): Season {
   const m = date.getMonth(); // 0 = January

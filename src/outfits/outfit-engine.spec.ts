@@ -160,13 +160,17 @@ describe('trend colours', () => {
       [g('boots', '#3f2a1d'), g('tshirt', '#ffffff'), g('jeans', '#4a6b8f')],
       { season: 'autumn', trends },
     );
-    expect(r.reasons.join(' ')).not.toContain('Verde militar');
+    expect(r.reasons.map((x) => x.args?.trend ?? '').join(' ')).not.toContain(
+      'Verde militar',
+    );
   });
   it('recognises a garment in the trend colour', () => {
     const r = scoreOutfit(
       [g('jacket', '#404b30'), g('tshirt', '#ffffff'), g('jeans', '#4a6b8f')],
       { season: 'autumn', trends },
     );
-    expect(r.reasons.join(' ')).toContain('Verde militar');
+    expect(r.reasons.map((x) => x.args?.trend ?? '').join(' ')).toContain(
+      'Verde militar',
+    );
   });
 });

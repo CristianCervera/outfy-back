@@ -3,7 +3,8 @@ import type { Season } from '../common/enums.js';
 import { Trend } from '../trends/trend.entity.js';
 import { TrendsService } from '../trends/trends.service.js';
 import { User } from '../users/user.entity.js';
-import { SEASON_LABELS, seasonFor } from '../weather/season.js';
+import { seasonFor } from '../weather/season.js';
+import { I18nService } from '@nestjs/i18n';
 import { Weather, WeatherService } from '../weather/weather.service.js';
 
 export interface ContextOptions {
@@ -33,6 +34,7 @@ export class ContextService {
   constructor(
     private readonly weather: WeatherService,
     private readonly trends: TrendsService,
+    private readonly i18n: I18nService,
   ) {}
 
   async resolve(user: User, opts: ContextOptions): Promise<ResolvedContext> {
@@ -62,14 +64,16 @@ export class ContextService {
     return {
       date: now.toISOString(),
       season,
-      seasonLabel: SEASON_LABELS[season],
+      seasonLabel: this.i18n.translate(`seasons.${season}`),
       location,
       weather,
       weatherError,
       temperature: opts.temperature ?? weather?.apparentTemperature ?? null,
       rainy: opts.rainy ?? weather?.rainy ?? false,
       windy: weather?.windy ?? false,
-      trends: await this.trends.forSeason(season),
+      trends: (await this.trends.forSeason(season)).map((t) =>
+        this.trends.localize(t),
+      ),
     };
   }
 }

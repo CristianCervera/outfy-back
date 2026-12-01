@@ -1,3 +1,4 @@
+import { t } from '@nestjs/i18n';
 import {
   BadRequestException,
   Injectable,
@@ -85,7 +86,7 @@ export class UsersService implements OnApplicationBootstrap {
 
   async get(id: string) {
     const user = await this.users.findOneBy({ id });
-    if (!user) throw new NotFoundException('Usuario no encontrado');
+    if (!user) throw new NotFoundException(t('errors.userNotFound'));
     const counts = await this.countsFor([id]);
     return { ...user, ...counts.get(id) };
   }
@@ -103,7 +104,7 @@ export class UsersService implements OnApplicationBootstrap {
         }),
       );
     } catch (error) {
-      rethrowUnique(error, 'Ya existe una cuenta con ese email');
+      rethrowUnique(error, t('errors.emailTaken'));
     }
     await this.activity.log(
       admin,
@@ -118,9 +119,7 @@ export class UsersService implements OnApplicationBootstrap {
       (dto.role !== undefined && dto.role !== Role.ADMIN) ||
       dto.active === false;
     if (id === admin.id && demotingOrDisabling) {
-      throw new BadRequestException(
-        'No puedes quitarte el rol de administrador ni desactivar tu propia cuenta',
-      );
+      throw new BadRequestException(t('errors.cannotDemoteSelf'));
     }
     const changes: Partial<User> = {
       ...(dto.name !== undefined && { name: dto.name.trim() }),
@@ -138,20 +137,18 @@ export class UsersService implements OnApplicationBootstrap {
         where: { id },
         lock: { mode: 'pessimistic_write' },
       });
-      if (!target) throw new NotFoundException('Usuario no encontrado');
+      if (!target) throw new NotFoundException(t('errors.userNotFound'));
       if (target.role === Role.ADMIN && demotingOrDisabling) {
         await this.assertAnotherActiveAdmin(repo, id);
       }
       try {
         if (Object.keys(changes).length) await repo.update({ id }, changes);
       } catch (error) {
-        rethrowUnique(error, 'Ya existe una cuenta con ese email');
+        rethrowUnique(error, t('errors.emailTaken'));
       }
     });
 
-    const fields = Object.keys(dto)
-      .map((k) => (k === 'password' ? 'contraseña' : k))
-      .join(', ');
+    const fields = Object.keys(dto).join(', ');
     const updated = await this.get(id);
     await this.activity.log(
       admin,
@@ -163,7 +160,7 @@ export class UsersService implements OnApplicationBootstrap {
 
   async remove(admin: User, id: string) {
     if (id === admin.id) {
-      throw new BadRequestException('No puedes eliminar tu propia cuenta');
+      throw new BadRequestException(t('errors.cannotDeleteSelf'));
     }
     const email = await this.dataSource.transaction(async (manager) => {
       const repo = manager.getRepository(User);
@@ -171,7 +168,7 @@ export class UsersService implements OnApplicationBootstrap {
         where: { id },
         lock: { mode: 'pessimistic_write' },
       });
-      if (!target) throw new NotFoundException('Usuario no encontrado');
+      if (!target) throw new NotFoundException(t('errors.userNotFound'));
       if (target.role === Role.ADMIN)
         await this.assertAnotherActiveAdmin(repo, id);
       await repo.delete({ id });
@@ -232,9 +229,7 @@ export class UsersService implements OnApplicationBootstrap {
       })
       .getCount();
     if (others === 0) {
-      throw new BadRequestException(
-        'Debe quedar al menos un administrador activo',
-      );
+      throw new BadRequestException(t('errors.lastAdmin'));
     }
   }
 

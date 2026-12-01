@@ -15,6 +15,8 @@ import { CATEGORY_CODES } from '../garments/catalog.js';
 export class TrendDto {
   @IsString() @MinLength(2) @MaxLength(80) name: string;
   @IsOptional() @IsString() @MaxLength(400) description?: string | null;
+  @IsOptional() @IsString() @MaxLength(80) nameEn?: string | null;
+  @IsOptional() @IsString() @MaxLength(400) descriptionEn?: string | null;
   @IsIn([...SEASONS, 'all']) season: string;
   @IsArray()
   @ArrayMaxSize(8)
@@ -28,6 +30,8 @@ export class TrendDto {
 export class UpdateTrendDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(80) name?: string;
   @IsOptional() @IsString() @MaxLength(400) description?: string | null;
+  @IsOptional() @IsString() @MaxLength(80) nameEn?: string | null;
+  @IsOptional() @IsString() @MaxLength(400) descriptionEn?: string | null;
   @IsOptional() @IsIn([...SEASONS, 'all']) season?: string;
   @IsOptional()
   @IsArray()

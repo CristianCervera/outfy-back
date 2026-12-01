@@ -1,3 +1,4 @@
+import { I18nService, t } from '@nestjs/i18n';
 import {
   Injectable,
   Logger,
@@ -30,36 +31,36 @@ export interface Place {
   longitude: number;
 }
 
-/** WMO weather interpretation codes, as used by Open-Meteo. */
-const WMO: Record<number, [string, string]> = {
-  0: ['Despejado', 'sunny'],
-  1: ['Mayormente despejado', 'sunny'],
-  2: ['Parcialmente nublado', 'partly'],
-  3: ['Nublado', 'cloudy'],
-  45: ['Niebla', 'fog'],
-  48: ['Niebla con escarcha', 'fog'],
-  51: ['Llovizna ligera', 'drizzle'],
-  53: ['Llovizna', 'drizzle'],
-  55: ['Llovizna intensa', 'drizzle'],
-  56: ['Llovizna helada', 'drizzle'],
-  57: ['Llovizna helada intensa', 'drizzle'],
-  61: ['Lluvia ligera', 'rain'],
-  63: ['Lluvia', 'rain'],
-  65: ['Lluvia intensa', 'rain'],
-  66: ['Lluvia helada', 'rain'],
-  67: ['Lluvia helada intensa', 'rain'],
-  71: ['Nevada ligera', 'snow'],
-  73: ['Nieve', 'snow'],
-  75: ['Nevada intensa', 'snow'],
-  77: ['Granizo fino', 'snow'],
-  80: ['Chubascos', 'rain'],
-  81: ['Chubascos fuertes', 'rain'],
-  82: ['Chubascos violentos', 'rain'],
-  85: ['Chubascos de nieve', 'snow'],
-  86: ['Chubascos de nieve fuertes', 'snow'],
-  95: ['Tormenta', 'storm'],
-  96: ['Tormenta con granizo', 'storm'],
-  99: ['Tormenta con granizo fuerte', 'storm'],
+/** Icon for each WMO weather code (Open-Meteo); descriptions are in the i18n catalogs. */
+const WMO: Record<number, string> = {
+  0: 'sunny',
+  1: 'sunny',
+  2: 'partly',
+  3: 'cloudy',
+  45: 'fog',
+  48: 'fog',
+  51: 'drizzle',
+  53: 'drizzle',
+  55: 'drizzle',
+  56: 'drizzle',
+  57: 'drizzle',
+  61: 'rain',
+  63: 'rain',
+  65: 'rain',
+  66: 'rain',
+  67: 'rain',
+  71: 'snow',
+  73: 'snow',
+  75: 'snow',
+  77: 'snow',
+  80: 'rain',
+  81: 'rain',
+  82: 'rain',
+  85: 'snow',
+  86: 'snow',
+  95: 'storm',
+  96: 'storm',
+  99: 'storm',
 };
 
 const CACHE_MS = 15 * 60 * 1000;
@@ -72,7 +73,10 @@ export class WeatherService {
   private readonly forecastUrl: string;
   private readonly geocodingUrl: string;
 
-  constructor(config: ConfigService) {
+  constructor(
+    config: ConfigService,
+    private readonly i18n: I18nService,
+  ) {
     this.forecastUrl = config.get(
       'WEATHER_API_URL',
       'https://api.open-meteo.com/v1/forecast',
@@ -86,7 +90,8 @@ export class WeatherService {
   async current(latitude: number, longitude: number): Promise<Weather> {
     const key = `${latitude.toFixed(2)},${longitude.toFixed(2)}`;
     const cached = this.cache.get(key);
-    if (cached && Date.now() - cached.at < CACHE_MS) return cached.value;
+    if (cached && Date.now() - cached.at < CACHE_MS)
+      return this.localize(cached.value);
 
     const url = new URL(this.forecastUrl);
     url.search = new URLSearchParams({
@@ -107,7 +112,7 @@ export class WeatherService {
     const data = await this.fetchJson<Response>(url);
     const c = data.current;
     const code = c.weather_code ?? 0;
-    const [description, icon] = WMO[code] ?? ['Desconocido', 'cloudy'];
+    const icon = WMO[code] ?? 'cloudy';
     const probability = data.daily.precipitation_probability_max?.[0] ?? 0;
     const value: Weather = {
       temperature: c.temperature_2m,
@@ -119,7 +124,7 @@ export class WeatherService {
       windSpeed: c.wind_speed_10m ?? 0,
       humidity: c.relative_humidity_2m ?? 0,
       weatherCode: code,
-      description,
+      description: '',
       icon,
       isDay: c.is_day !== 0,
       rainy:
@@ -128,7 +133,18 @@ export class WeatherService {
       windy: (c.wind_speed_10m ?? 0) >= 30,
     };
     this.cache.set(key, { at: Date.now(), value });
-    return value;
+    return this.localize(value);
+  }
+
+  /** Fills the description in the language of the current request. */
+  private localize(value: Weather): Weather {
+    const key = `weather.${value.weatherCode}`;
+    return {
+      ...value,
+      description: this.i18n.exists(key)
+        ? this.i18n.translate(key)
+        : this.i18n.t('weather.unknown'),
+    };
   }
 
   async searchPlaces(name: string): Promise<Place[]> {
@@ -160,9 +176,7 @@ export class WeatherService {
       this.logger.warn(
         `Servicio meteorológico no disponible (${url.host}): ${String(error)}`,
       );
-      throw new ServiceUnavailableException(
-        'El servicio del tiempo no está disponible ahora mismo',
-      );
+      throw new ServiceUnavailableException(t('errors.weatherUnavailable'));
     }
   }
 }

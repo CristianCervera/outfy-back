@@ -1,3 +1,4 @@
+import { t } from '@nestjs/i18n';
 import {
   CanActivate,
   ExecutionContext,
@@ -42,19 +43,19 @@ export class AuthGuard implements CanActivate {
     }>();
     const [scheme, token] = (request.headers.authorization ?? '').split(' ');
     if (scheme !== 'Bearer' || !token) {
-      throw new UnauthorizedException('Falta el token de acceso');
+      throw new UnauthorizedException(t('errors.missingToken'));
     }
 
     let payload: JwtPayload;
     try {
       payload = await this.jwt.verifyAsync<JwtPayload>(token);
     } catch {
-      throw new UnauthorizedException('Token inválido o caducado');
+      throw new UnauthorizedException(t('errors.invalidToken'));
     }
 
     const user = await this.users.findOneBy({ id: payload.sub });
     if (!user || !user.active) {
-      throw new UnauthorizedException('Usuario no disponible');
+      throw new UnauthorizedException(t('errors.userUnavailable'));
     }
     request.user = user;
 
@@ -63,7 +64,7 @@ export class AuthGuard implements CanActivate {
       targets,
     );
     if (roles?.length && !roles.includes(user.role)) {
-      throw new ForbiddenException('No tienes permisos para esta acción');
+      throw new ForbiddenException(t('errors.forbidden'));
     }
     return true;
   }
