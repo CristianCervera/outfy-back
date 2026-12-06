@@ -41,6 +41,10 @@ export class User {
   @Column('text', { array: true, default: '{}' })
   preferredStyles: string[];
 
+  /** Which clothes to suggest from shops: women, men or any (null = not asked yet). */
+  @Column({ type: 'varchar', length: 10, nullable: true })
+  fashionPreference: 'women' | 'men' | 'any' | null;
+
   @Column({ type: 'timestamptz', nullable: true })
   lastLoginAt: Date | null;
 

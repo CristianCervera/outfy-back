@@ -71,6 +71,9 @@ export class AuthService {
         ...(dto.city !== undefined && { city: dto.city }),
         ...(dto.latitude !== undefined && { latitude: dto.latitude }),
         ...(dto.longitude !== undefined && { longitude: dto.longitude }),
+        ...(dto.fashionPreference !== undefined && {
+          fashionPreference: dto.fashionPreference,
+        }),
         ...(dto.preferredStyles !== undefined && {
           preferredStyles: dto.preferredStyles,
         }),

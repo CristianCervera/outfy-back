@@ -211,4 +211,82 @@ describe('Outfy API (e2e)', () => {
       );
     });
   });
+
+  describe('suggested garments from shops', () => {
+    let fresh: string;
+
+    beforeAll(async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/auth/register')
+        .send({
+          name: 'Nuevo',
+          email: `empty-${Date.now()}@test.local`,
+          password: 'password123',
+        })
+        .expect(201);
+      fresh = res.body.accessToken;
+    });
+
+    it('builds complete outfits from the catalogue when the wardrobe is empty', async () => {
+      await request(app.getHttpServer())
+        .patch('/api/auth/me')
+        .set('Authorization', `Bearer ${fresh}`)
+        .send({ fashionPreference: 'women' })
+        .expect(200);
+      const res = await request(app.getHttpServer())
+        .post('/api/outfits/generate')
+        .set('Authorization', `Bearer ${fresh}`)
+        .set('Accept-Language', 'es')
+        .send({ style: 'elegant', temperature: 12, count: 2 })
+        .expect(200);
+      expect(res.body.source).toBe('inspiration');
+      expect(res.body.suggestions.length).toBeGreaterThan(0);
+      for (const g of res.body.suggestions[0].garments) {
+        expect(g.inspiration).toBe(true);
+        expect(g.shopQuery).toMatch(/mujer$/);
+      }
+    });
+
+    it('only fills the gaps of an incomplete wardrobe', async () => {
+      const auth = { Authorization: `Bearer ${fresh}` };
+      for (const g of [
+        { name: 'Camiseta', category: 'tshirt', colorHex: '#ffffff' },
+        { name: 'Vaqueros', category: 'jeans', colorHex: '#4a6b8f' },
+      ]) {
+        await request(app.getHttpServer())
+          .post('/api/garments')
+          .set(auth)
+          .send(g)
+          .expect(201);
+      }
+      const res = await request(app.getHttpServer())
+        .post('/api/outfits/generate')
+        .set(auth)
+        .send({ temperature: 22, count: 3 })
+        .expect(200);
+      expect(res.body.source).toBe('mixed');
+      for (const s of res.body.suggestions) {
+        const own = s.garments
+          .filter((g: { inspiration?: boolean }) => !g.inspiration)
+          .map((g: { category: string }) => g.category);
+        const suggested = s.garments
+          .filter((g: { inspiration?: boolean }) => g.inspiration)
+          .map((g: { category: string }) => g.category);
+        expect(own).toEqual(expect.arrayContaining(['tshirt', 'jeans']));
+        expect(suggested).not.toContain('tshirt');
+        expect(suggested).not.toContain('jeans');
+      }
+    });
+
+    it('adds a suggested garment to the wardrobe', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/garments/from-inspiration')
+        .set('Authorization', `Bearer ${fresh}`)
+        .set('Accept-Language', 'en')
+        .send({ id: 'inspo-white-sneakers' })
+        .expect(201);
+      expect(res.body.name).toBe('White leather sneakers');
+      expect(res.body.category).toBe('sneakers');
+    });
+  });
 });

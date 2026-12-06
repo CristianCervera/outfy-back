@@ -64,6 +64,10 @@ export class UpdateProfileDto {
   @ArrayMaxSize(STYLES.length)
   @IsIn(STYLES, { each: true })
   preferredStyles?: string[];
+
+  @IsOptional()
+  @IsIn(['women', 'men', 'any'])
+  fashionPreference?: 'women' | 'men' | 'any';
 }
 
 export class ChangePasswordDto {

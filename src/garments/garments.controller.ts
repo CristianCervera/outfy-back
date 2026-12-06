@@ -1,4 +1,6 @@
-import { I18nService, t } from '@nestjs/i18n';
+import { I18nContext, I18nService, t } from '@nestjs/i18n';
+import { IsString, Matches } from 'class-validator';
+import { inspirationById } from '../inspiration/catalog.js';
 import {
   BadRequestException,
   Body,
@@ -6,6 +8,7 @@ import {
   Delete,
   Get,
   HttpCode,
+  NotFoundException,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -29,12 +32,19 @@ import { StorageService } from './storage.service.js';
 
 const MAX_UPLOAD = 15 * 1024 * 1024;
 
+class FromInspirationDto {
+  @IsString()
+  @Matches(/^inspo-[a-z0-9-]+$/)
+  id: string;
+}
+
 @Controller('garments')
 export class GarmentsController {
   constructor(
     private readonly garments: GarmentsService,
     private readonly storage: StorageService,
     private readonly i18n: I18nService,
+    private readonly i18nContext: I18nContext,
   ) {}
 
   /** Categories, styles, seasons and patterns, so the client never hard-codes them. */
@@ -84,6 +94,27 @@ export class GarmentsController {
   @Get(':id')
   get(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.garments.get(user.id, id);
+  }
+
+  /** Adds a suggested catalogue garment to the user's wardrobe ("I have something like this"). */
+  @Post('from-inspiration')
+  fromInspiration(@CurrentUser() user: User, @Body() dto: FromInspirationDto) {
+    const lang = this.i18nContext.locale === 'en' ? 'en' : 'es';
+    const item = inspirationById(dto.id, 'any', lang);
+    if (!item) throw new NotFoundException(t('errors.garmentNotFound'));
+    return this.garments.create(user, {
+      name: item.name,
+      category: item.category,
+      colorHex: item.colorHex,
+      secondaryColorHex: item.secondaryColorHex,
+      palette: item.palette,
+      pattern: item.pattern,
+      styles: item.styles,
+      seasons: item.seasons,
+      warmth: item.warmth,
+      formality: item.formality,
+      waterproof: item.waterproof,
+    });
   }
 
   @Post()

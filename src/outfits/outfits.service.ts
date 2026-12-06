@@ -1,4 +1,4 @@
-import { I18nService, t } from '@nestjs/i18n';
+import { I18nContext, I18nService, t } from '@nestjs/i18n';
 import {
   BadRequestException,
   Injectable,
@@ -7,7 +7,12 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { ActivityService } from '../activity/activity.service.js';
+import { category, type Slot } from '../garments/catalog.js';
 import { Garment } from '../garments/garment.entity.js';
+import {
+  inspirationGarments,
+  type InspirationGarment,
+} from '../inspiration/catalog.js';
 import { GarmentsService } from '../garments/garments.service.js';
 import { User } from '../users/user.entity.js';
 import { ContextService } from './context.service.js';
@@ -35,7 +40,39 @@ export class OutfitsService {
     private readonly context: ContextService,
     private readonly activity: ActivityService,
     private readonly i18n: I18nService,
+    private readonly i18nContext: I18nContext,
   ) {}
+
+  /**
+   * The garments outfits are built from: the user's own, plus catalogue
+   * suggestions for every kind of garment the wardrobe has none of (all of
+   * them when it is empty). Owned garments always win where they exist.
+   */
+  private pool(user: User, wardrobe: Garment[], useInspiration: boolean) {
+    if (!useInspiration)
+      return {
+        garments: wardrobe as (Garment | InspirationGarment)[],
+        source: 'wardrobe' as const,
+      };
+    const owned = new Set<Slot>(wardrobe.map((g) => category(g.category).slot));
+    const hasSeparates = owned.has('top') && owned.has('bottom');
+    const missing = (slot: Slot) => {
+      if (owned.has(slot)) return false;
+      // Someone with tops and bottoms doesn't need a dress to get dressed.
+      if (slot === 'onepiece') return !hasSeparates;
+      return true;
+    };
+    const lang = this.i18nContext.locale === 'en' ? 'en' : 'es';
+    const extra = inspirationGarments(user.fashionPreference, lang).filter(
+      (g) => missing(category(g.category).slot),
+    );
+    const source = !wardrobe.length
+      ? ('inspiration' as const)
+      : extra.length
+        ? ('mixed' as const)
+        : ('wardrobe' as const);
+    return { garments: [...wardrobe, ...extra], source };
+  }
 
   /** A suggestion with its reasons as sentences in the request's language. */
   private present(s: Suggestion) {
@@ -154,8 +191,9 @@ export class OutfitsService {
   async generate(user: User, dto: GenerateOutfitsDto) {
     const wardrobe = await this.garments.list(user.id);
     const ctx = await this.context.resolve(user, dto);
+    const pool = this.pool(user, wardrobe, dto.useInspiration !== false);
     const suggestions = generateOutfits(
-      wardrobe,
+      pool.garments,
       {
         style: dto.style,
         temperature: ctx.temperature,
@@ -172,6 +210,9 @@ export class OutfitsService {
     const style = dto.style ? this.i18n.translate(`styles.${dto.style}`) : null;
     return {
       context: ctx,
+      /** wardrobe: only the user's clothes; mixed: completed with suggestions; inspiration: all suggested. */
+      source: pool.source,
+      fashionPreference: user.fashionPreference,
       missing: missingPieces(wardrobe).map((key) =>
         this.i18n.translate(`missing.${key}`),
       ),
@@ -224,6 +265,8 @@ export class OutfitsService {
         result.context.weather?.min,
       ).map(([key, args]) => this.i18n.translate(`tips.${key}`, { args })),
       missing: result.missing,
+      source: result.source,
+      fashionPreference: result.fashionPreference,
       outfit: outfit
         ? { ...outfit, name: this.i18n.t('outfits.todayName') }
         : null,

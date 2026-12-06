@@ -74,6 +74,8 @@ export class GenerateOutfitsDto {
   temperature?: number;
   @IsOptional() @IsBoolean() rainy?: boolean;
   @IsOptional() @IsBoolean() useWeather?: boolean;
+  /** Complete (or replace an empty wardrobe) with suggested garments from the catalogue. Default true. */
+  @IsOptional() @IsBoolean() useInspiration?: boolean;
   @IsOptional() @IsLatitude() latitude?: number;
   @IsOptional() @IsLongitude() longitude?: number;
 
