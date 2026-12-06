@@ -174,3 +174,26 @@ describe('trend colours', () => {
     );
   });
 });
+
+describe('variety', () => {
+  it('prefers suggestions built around different main pieces', () => {
+    const many = [
+      ...wardrobe,
+      g('trousers', '#6f7378'),
+      g('skirt', '#171717'),
+      g('dress', '#151515'),
+    ];
+    const results = generateOutfits(
+      many,
+      { season: 'autumn', temperature: 16, random: seededRandom(11) },
+      3,
+    );
+    const bodies = results.map(
+      (r) =>
+        r.garments.find((x) =>
+          ['bottom', 'onepiece'].includes(category(x.category).slot),
+        )?.id,
+    );
+    expect(new Set(bodies).size).toBe(3);
+  });
+});

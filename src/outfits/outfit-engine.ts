@@ -552,10 +552,21 @@ export function generateOutfits(
   const ranked = [...seen.values()].sort((a, b) => b.score - a.score);
   const result: Suggestion[] = [];
   // Prefer suggestions that share at most half of their garments with the ones already picked.
-  for (const maxOverlap of [0.5, 0.75, 1]) {
+  // The piece that defines a look: the dress/jumpsuit, else the bottom.
+  const bodyOf = (s: Suggestion) =>
+    s.garments.find((g) => slotOf(g) === 'onepiece')?.id ??
+    s.garments.find((g) => slotOf(g) === 'bottom')?.id;
+  const passes: [number, boolean][] = [
+    [0.5, true],
+    [0.5, false],
+    [0.75, false],
+    [1, false],
+  ];
+  for (const [maxOverlap, distinctBody] of passes) {
     for (const s of ranked) {
       if (result.length >= count) break;
       if (result.includes(s)) continue;
+      if (distinctBody && result.some((r) => bodyOf(r) === bodyOf(s))) continue;
       const ids = new Set(s.garments.map((g) => g.id));
       const overlap = Math.max(
         0,
