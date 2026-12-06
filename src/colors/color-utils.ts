@@ -50,7 +50,7 @@ export function rgbToHsl([r, g, b]: Rgb): Hsl {
 
 export const hexToHsl = (hex: string) => rgbToHsl(hexToRgb(hex));
 
-function rgbToLab([r, g, b]: Rgb): [number, number, number] {
+export function rgbToLab([r, g, b]: Rgb): [number, number, number] {
   const lin = (c: number) => {
     const v = c / 255;
     return v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92;

@@ -90,6 +90,9 @@ export class GarmentsService {
         notes: dto.notes?.trim() || null,
         imageUrl: photo?.imageUrl ?? null,
         thumbUrl: photo?.thumbUrl ?? null,
+        cutoutUrl: dto.useCutout === false ? null : (photo?.cutoutUrl ?? null),
+        cutoutThumbUrl:
+          dto.useCutout === false ? null : (photo?.cutoutThumbUrl ?? null),
         favorite: dto.favorite ?? false,
       }),
     );
@@ -127,12 +130,22 @@ export class GarmentsService {
       changes.colorHex = dto.colorHex;
       changes.colorName = colorName(dto.colorHex);
     }
-    if (dto.imageUrl !== undefined && dto.imageUrl !== current.imageUrl) {
-      const photo = dto.imageUrl
-        ? await this.storage.assertOwnedUrl(user.id, dto.imageUrl)
+    const photoChanged =
+      dto.imageUrl !== undefined && dto.imageUrl !== current.imageUrl;
+    if (photoChanged || dto.useCutout !== undefined) {
+      const url = photoChanged ? dto.imageUrl : current.imageUrl;
+      const photo = url
+        ? await this.storage.assertOwnedUrl(user.id, url)
         : null;
-      changes.imageUrl = photo?.imageUrl ?? null;
-      changes.thumbUrl = photo?.thumbUrl ?? null;
+      if (photoChanged) {
+        changes.imageUrl = photo?.imageUrl ?? null;
+        changes.thumbUrl = photo?.thumbUrl ?? null;
+      }
+      const useCutout = dto.useCutout ?? !!current.cutoutUrl;
+      changes.cutoutUrl = useCutout ? (photo?.cutoutUrl ?? null) : null;
+      changes.cutoutThumbUrl = useCutout
+        ? (photo?.cutoutThumbUrl ?? null)
+        : null;
     }
 
     const result = await this.garments.update(
@@ -141,8 +154,7 @@ export class GarmentsService {
     );
     if (!result.affected)
       throw new NotFoundException(t('errors.garmentNotFound'));
-    if (changes.imageUrl !== undefined)
-      await this.storage.remove(current.imageUrl);
+    if (photoChanged) await this.storage.remove(current.imageUrl);
     // Toggling favourite is too frequent to be worth logging.
     if (Object.keys(changes).some((k) => k !== 'favorite')) {
       await this.activity.log(user, 'GARMENT_UPDATED', current.name);

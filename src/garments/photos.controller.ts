@@ -25,6 +25,20 @@ export class PhotosController {
     return new StreamableFile(body, { type: mimeType });
   }
 
+  @Get(':id/cutout')
+  @Header('Cache-Control', 'public, max-age=31536000, immutable')
+  async cutout(@Param('id', ParseUUIDPipe) id: string) {
+    const { body, mimeType } = await this.storage.read(id, 'cutout');
+    return new StreamableFile(body, { type: mimeType });
+  }
+
+  @Get(':id/cutout/thumb')
+  @Header('Cache-Control', 'public, max-age=31536000, immutable')
+  async cutoutThumb(@Param('id', ParseUUIDPipe) id: string) {
+    const { body, mimeType } = await this.storage.read(id, 'cutoutThumb');
+    return new StreamableFile(body, { type: mimeType });
+  }
+
   @Get(':id/thumb')
   @Header('Cache-Control', 'public, max-age=31536000, immutable')
   async thumb(@Param('id', ParseUUIDPipe) id: string) {

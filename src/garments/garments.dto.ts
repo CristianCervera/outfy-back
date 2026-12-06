@@ -98,6 +98,11 @@ export class CreateGarmentDto {
   @IsOptional()
   @IsBoolean()
   favorite?: boolean;
+
+  /** Show the photo with the background removed (default) or the original photo. */
+  @IsOptional()
+  @IsBoolean()
+  useCutout?: boolean;
 }
 
 export class UpdateGarmentDto implements Partial<CreateGarmentDto> {
@@ -123,6 +128,7 @@ export class UpdateGarmentDto implements Partial<CreateGarmentDto> {
   @IsOptional() @IsString() @MaxLength(500) notes?: string | null;
   @IsOptional() @IsString() @MaxLength(200) imageUrl?: string | null;
   @IsOptional() @IsBoolean() favorite?: boolean;
+  @IsOptional() @IsBoolean() useCutout?: boolean;
 }
 
 export class ListGarmentsQuery {

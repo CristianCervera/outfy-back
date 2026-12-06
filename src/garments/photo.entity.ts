@@ -30,6 +30,20 @@ export class Photo {
   @Column({ type: 'bytea', select: false })
   thumb: Buffer;
 
+  /** The garment with the background removed (transparent WebP), when it could be found. */
+  @Column({ type: 'bytea', nullable: true, select: false })
+  cutout: Buffer | null;
+
+  @Column({ type: 'bytea', nullable: true, select: false })
+  cutoutThumb: Buffer | null;
+
+  /** Background removal already attempted (successfully or not). */
+  @Column({ type: 'boolean', default: false })
+  cutoutProcessed: boolean;
+
+  @Column({ type: 'boolean', default: false })
+  hasCutout: boolean;
+
   @Column({ type: 'varchar', length: 40, default: 'image/webp' })
   mimeType: string;
 

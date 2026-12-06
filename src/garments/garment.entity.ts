@@ -70,6 +70,13 @@ export class Garment {
   @Column({ type: 'varchar', length: 200, nullable: true })
   thumbUrl: string | null;
 
+  /** Photo with the background removed; null when there is none or the user prefers the photo. */
+  @Column({ type: 'varchar', length: 200, nullable: true })
+  cutoutUrl: string | null;
+
+  @Column({ type: 'varchar', length: 200, nullable: true })
+  cutoutThumbUrl: string | null;
+
   @Column({ type: 'boolean', default: false })
   favorite: boolean;
 
