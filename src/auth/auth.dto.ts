@@ -37,6 +37,11 @@ export class RegisterDto extends LoginDto {
   @MinLength(8, { message: i18nValidationMessage('errors.passwordTooShort') })
   @MaxLength(200)
   declare password: string;
+
+  /** Which model shows the outfits (and which clothes to suggest). */
+  @IsOptional()
+  @IsIn(['women', 'men', 'any'])
+  fashionPreference?: 'women' | 'men' | 'any';
 }
 
 export class UpdateProfileDto {

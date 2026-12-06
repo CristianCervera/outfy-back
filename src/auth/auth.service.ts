@@ -34,6 +34,7 @@ export class AuthService {
           email: dto.email,
           passwordHash,
           role: Role.USER,
+          fashionPreference: dto.fashionPreference ?? null,
           lastLoginAt: new Date(),
         }),
       );
