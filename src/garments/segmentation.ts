@@ -28,6 +28,8 @@ export interface SegmentationResult {
 
 const LOCAL_STEP = 7; // max Lab distance between neighbouring background pixels
 const GLOBAL_LIMIT = 30; // max Lab distance from the background model
+/** Enclosed areas this close to the model are background seen through the garment (a bag handle). */
+const ENCLOSED_LIMIT = 8;
 
 export function segmentGarment(
   data: Uint8Array | Buffer,
@@ -118,6 +120,35 @@ export function segmentGarment(
         queue[tail++] = j;
       }
     }
+  }
+
+  // Background enclosed by the garment (inside a handle, between straps):
+  // grow from pixels that look just like the background, keep sizeable areas.
+  const visited = new Uint8Array(n);
+  const minEnclosed = Math.round(n * 0.003);
+  for (let seed = 0; seed < n; seed++) {
+    if (bg[seed] || visited[seed] || nearModel(seed) >= ENCLOSED_LIMIT)
+      continue;
+    const region = [seed];
+    visited[seed] = 1;
+    for (let k = 0; k < region.length; k++) {
+      const i = region[k];
+      const x = i % width;
+      const y = (i - x) / width;
+      for (const j of [
+        x > 0 ? i - 1 : -1,
+        x < width - 1 ? i + 1 : -1,
+        y > 0 ? i - width : -1,
+        y < height - 1 ? i + width : -1,
+      ]) {
+        if (j < 0 || bg[j] || visited[j]) continue;
+        if (dist(i, j) < LOCAL_STEP && nearModel(j) < GLOBAL_LIMIT) {
+          visited[j] = 1;
+          region.push(j);
+        }
+      }
+    }
+    if (region.length >= minEnclosed) for (const i of region) bg[i] = 1;
   }
 
   let mask = new Uint8Array(n);

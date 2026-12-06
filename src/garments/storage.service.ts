@@ -88,7 +88,7 @@ export async function processPhoto(buffer: Buffer): Promise<Processed> {
   );
   if (!seg) {
     const tiny = await rawFull()
-      .resize(64, 64, { fit: 'inside' })
+      .resize(128, 128, { fit: 'inside' })
       .ensureAlpha()
       .raw()
       .toBuffer({ resolveWithObject: true });
@@ -106,10 +106,12 @@ export async function processPhoto(buffer: Buffer): Promise<Processed> {
   const alpha = await sharp(Buffer.from(seg.mask), {
     raw: { width: seg.width, height: seg.height, channels: 1 },
   })
+    // Smooth the low-resolution mask first so enlarging it gives clean curves, not steps.
+    .blur(1)
     .resize(width, height, { fit: 'fill', kernel: 'cubic' })
-    .blur(1.1)
-    // Pull the soft edge slightly inwards so no halo of the background is left.
-    .linear(1.5, -90)
+    // Re-sharpen the soft edge, slightly inwards so no halo of the background is left.
+    .linear(2.2, -150)
+    .blur(0.6)
     .raw()
     .toBuffer({ resolveWithObject: true });
   const alphaStride = alpha.info.channels;
@@ -156,7 +158,7 @@ export async function processPhoto(buffer: Buffer): Promise<Processed> {
       .webp({ quality: 80, alphaQuality: 85 })
       .toBuffer(),
     cut()
-      .resize(64, 64, { fit: 'inside' })
+      .resize(128, 128, { fit: 'inside' })
       .raw()
       .toBuffer({ resolveWithObject: true }),
   ]);
